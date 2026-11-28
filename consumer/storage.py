@@ -1,5 +1,6 @@
 
 import sqlite3
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,9 +16,16 @@ def get_connection():
     return sqlite3.connect(DATABASE_PATH)
 
 
+@contextmanager
+def database_connection():
+    """Manage a database connection and ensure it is closed."""
+    with closing(get_connection()) as connection:
+        with connection:
+            yield connection
+
 def initialize_database():
     """Create the database tables if they do not exist."""
-    with get_connection() as connection:
+    with database_connection() as connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS price_observations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,7 +85,7 @@ def save_price_observation(coin, price_usd, change_percent=None, source="unknown
     """Save one observed price and its percentage change, if available."""
     timestamp = datetime.now(timezone.utc).isoformat()
 
-    with get_connection() as connection:
+    with database_connection() as connection:
         connection.execute(
     """
     INSERT INTO price_observations
@@ -99,7 +107,7 @@ def save_anomaly(
     """Save a detected anomaly."""
     timestamp = datetime.now(timezone.utc).isoformat()
 
-    with get_connection() as connection:
+    with database_connection() as connection:
         connection.execute(
             """
             INSERT INTO anomalies (
