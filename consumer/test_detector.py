@@ -1,5 +1,5 @@
 
-from detector import calculate_change, is_anomaly
+from detector import calculate_change, is_anomaly, is_valid_price
 import pytest
 
 
@@ -102,4 +102,25 @@ def test_infinite_new_price_raises_error():
 def test_infinite_previous_price_raises_error():
     with pytest.raises(ValueError):
         calculate_change(float("inf"), 100)
-        
+
+@pytest.mark.parametrize("price", [100, 99.5, 0.01])
+def test_valid_price_returns_true(price):
+    assert is_valid_price(price) is True
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        0,
+        -10,
+        True,
+        False,
+        "100",
+        None,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+    ],
+)
+def test_invalid_price_returns_false(price):
+    assert is_valid_price(price) is False

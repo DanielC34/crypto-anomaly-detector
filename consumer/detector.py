@@ -32,3 +32,14 @@ def is_anomaly(change_percent, threshold=THRESHOLD_PERCENT):
     """Determine whether a percentage change exceeds the threshold."""
 
     return abs(change_percent) > threshold
+
+
+def is_valid_price(price):
+    """Check whether a price is a positive, finite number."""
+
+    return (
+        isinstance(price, (int, float))
+        and not isinstance(price, bool)
+        and math.isfinite(price)
+        and price > 0
+    )

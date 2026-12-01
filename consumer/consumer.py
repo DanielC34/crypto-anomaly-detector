@@ -5,6 +5,7 @@ from detector import (
     THRESHOLD_PERCENT,
     calculate_change,
     is_anomaly,
+    is_valid_price,
 )
 
 from storage import (
@@ -38,11 +39,7 @@ try:
         for coin, currencies in prices.items():
             new_price = currencies.get("usd")
 
-            if (
-                not isinstance(new_price, (int, float))
-                or isinstance(new_price, bool)
-                or new_price <= 0
-            ):
+            if not is_valid_price(new_price):
                 continue
 
             previous_price = previous_prices.get(coin)
