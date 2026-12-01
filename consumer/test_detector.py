@@ -1,6 +1,7 @@
 
-from detector import calculate_change, is_anomaly
+from detector import calculate_change, is_anomaly, is_valid_price
 import pytest
+
 
 
 def test_calculate_percentage_decrease():
@@ -43,3 +44,83 @@ def test_zero_previous_price_raises_error():
 def test_negative_previous_price_raises_error():
     with pytest.raises(ValueError):
         calculate_change(-100, 100)
+
+def test_zero_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, 0)
+
+def test_negative_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, -50)
+
+def test_boolean_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(True, 100)
+
+def test_boolean_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, True)
+
+def test_string_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, "not-a-price")
+
+def test_none_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, None)
+
+def test_none_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(None, 100)
+
+def test_custom_threshold_is_respected():
+    assert is_anomaly(4.0, threshold=5.0) is False
+
+def test_custom_threshold_detects_anomaly():
+    assert is_anomaly(6.0, threshold=5.0) is True
+
+def test_nan_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(float("nan"), 100)
+
+def test_infinite_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(float("inf"), 100)
+
+def test_infinite_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(float("inf"), 100)
+
+def test_negative_infinite_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(float("-inf"), 100)
+
+def test_infinite_new_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(100, float("inf"))
+
+def test_infinite_previous_price_raises_error():
+    with pytest.raises(ValueError):
+        calculate_change(float("inf"), 100)
+
+@pytest.mark.parametrize("price", [100, 99.5, 0.01])
+def test_valid_price_returns_true(price):
+    assert is_valid_price(price) is True
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        0,
+        -10,
+        True,
+        False,
+        "100",
+        None,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+    ],
+)
+def test_invalid_price_returns_false(price):
+    assert is_valid_price(price) is False
