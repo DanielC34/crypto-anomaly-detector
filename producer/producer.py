@@ -66,6 +66,7 @@ def main():
 
     except KafkaError as error:
         print("Kafka connection failed:", error)
+        raise
 
     finally:
         if producer is not None:
