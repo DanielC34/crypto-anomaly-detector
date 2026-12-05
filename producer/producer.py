@@ -1,50 +1,76 @@
 
-import requests
-from kafka import KafkaProducer
 import json
 import time
 
-# Connect to Kafka once and keep the connection open.
-producer = KafkaProducer(
-    bootstrap_servers="localhost:9092",
-    value_serializer=lambda v: json.dumps(v).encode("utf-8")
-)
+import requests
+from kafka import KafkaProducer
+from kafka.errors import KafkaError
 
-url = "https://api.coingecko.com/api/v3/simple/price"
+def publish_event(producer, event):
+    """Publish an event and report whether delivery succeeded."""
+    try:
+        future = producer.send("crypto-prices", value=event)
+        future.get(timeout=10)
 
-params = {
-    "ids": "bitcoin,ethereum,solana",
-    "vs_currencies": "usd"
-}
+        print("Sent:", event)
+        return True
 
-try:
-    while True:
-        try:
-            # Fetch the latest crypto prices.
-            response = requests.get(url, params=params, timeout=15)
-            response.raise_for_status()
-            data = response.json()
+    except KafkaError as error:
+        print("Kafka publishing failed:", error)
+        return False
 
-            # Package the prices into an event.
-            event = {
-                "source": "coingecko",
-                "data": data
-            }
+def main():
+    producer = None
 
-            # Send the event to Kafka.
-            producer.send("crypto-prices", value=event)
-            producer.flush()
+    url = "https://api.coingecko.com/api/v3/simple/price"
 
-            print("Sent:", event)
+    params = {
+        "ids": "bitcoin,ethereum,solana",
+        "vs_currencies": "usd"
+    }
 
-        except requests.RequestException as error:
-            print("Price fetch failed:", error)
+    try:
+        # Connect to Kafka once and keep the connection open.
+        producer = KafkaProducer(
+            bootstrap_servers="localhost:9092",
+            value_serializer=lambda v: json.dumps(v).encode("utf-8")
+        )
 
-        # Wait 60 seconds before the next fetch.
-        time.sleep(60)
+        while True:
+            try:
+                # Fetch the latest crypto prices.
+                response = requests.get(url, params=params, timeout=15)
+                response.raise_for_status()
+                data = response.json()
 
-except KeyboardInterrupt:
-    print("Producer stopped.")
+                # Package the prices into an event.
+                event = {
+                    "source": "coingecko",
+                    "data": data
+                }
 
-finally:
-    producer.close()
+                # Send the event and wait for its delivery result.
+                publish_event(producer, event)
+
+            except requests.RequestException as error:
+                print("Price fetch failed:", error)
+
+            except KafkaError as error:
+                print("Kafka publishing failed:", error)
+
+            # Wait 60 seconds before the next fetch.
+            time.sleep(60)
+
+    except KeyboardInterrupt:
+        print("Producer stopped.")
+
+    except KafkaError as error:
+        print("Kafka connection failed:", error)
+
+    finally:
+        if producer is not None:
+            producer.close()
+
+
+if __name__ == "__main__":
+    main()

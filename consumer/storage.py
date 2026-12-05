@@ -23,10 +23,12 @@ def database_connection():
         with connection:
             yield connection
 
+
 def initialize_database():
     """Create the database tables if they do not exist."""
     with database_connection() as connection:
-        connection.execute("""
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS price_observations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 timestamp_utc TEXT NOT NULL,
@@ -34,7 +36,8 @@ def initialize_database():
                 price_usd REAL NOT NULL,
                 change_percent REAL
             )
-        """)
+            """
+        )
 
         columns = {
             row[1]
@@ -42,7 +45,6 @@ def initialize_database():
                 "PRAGMA table_info(price_observations)"
             ).fetchall()
         }
-
         if "source" not in columns:
             connection.execute(
                 """
@@ -51,8 +53,8 @@ def initialize_database():
                 """
             )
 
-
-        connection.execute("""
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS anomalies (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 timestamp_utc TEXT NOT NULL,
@@ -62,7 +64,8 @@ def initialize_database():
                 change_percent REAL NOT NULL,
                 threshold_percent REAL NOT NULL
             )
-        """)
+            """
+        )
 
         anomaly_columns = {
             row[1]
@@ -80,20 +83,24 @@ def initialize_database():
             )
 
 
-
-def save_price_observation(coin, price_usd, change_percent=None, source="unknown"):
+def save_price_observation(
+    coin,
+    price_usd,
+    change_percent=None,
+    source="unknown",
+):
     """Save one observed price and its percentage change, if available."""
     timestamp = datetime.now(timezone.utc).isoformat()
 
     with database_connection() as connection:
         connection.execute(
-    """
-    INSERT INTO price_observations
-        (timestamp_utc, coin, price_usd, change_percent, source)
-    VALUES (?, ?, ?, ?, ?)
-    """,
-    (timestamp, coin, price_usd, change_percent, source),
-)
+            """
+            INSERT INTO price_observations
+                (timestamp_utc, coin, price_usd, change_percent, source)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (timestamp, coin, price_usd, change_percent, source),
+        )
 
 
 def save_anomaly(
@@ -128,6 +135,63 @@ def save_anomaly(
                 new_price_usd,
                 change_percent,
                 threshold_percent,
+                source,
+            ),
+        )
+
+
+def save_anomaly_with_observation(
+    coin,
+    previous_price_usd,
+    new_price_usd,
+    change_percent,
+    threshold_percent,
+    source="unknown",
+):
+    """Save an anomaly and its price observation atomically."""
+    timestamp = datetime.now(timezone.utc).isoformat()
+
+    with database_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO anomalies (
+                timestamp_utc,
+                coin,
+                previous_price_usd,
+                new_price_usd,
+                change_percent,
+                threshold_percent,
                 source
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                timestamp,
+                coin,
+                previous_price_usd,
+                new_price_usd,
+                change_percent,
+                threshold_percent,
+                source,
+            ),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO price_observations (
+                timestamp_utc,
+                coin,
+                price_usd,
+                change_percent,
+                source
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                timestamp,
+                coin,
+                new_price_usd,
+                change_percent,
+                source,
             ),
         )
