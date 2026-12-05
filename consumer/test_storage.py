@@ -306,3 +306,69 @@ def test_anomaly_is_visible_from_new_connection(temp_database):
         """).fetchone()
 
     assert record == ("bitcoin", 90000, 92700, 3.0, 2.0, "coingecko")
+
+def test_save_anomaly_with_observation_saves_both_records(temp_database):
+    import sqlite3
+
+    storage.initialize_database()
+
+    storage.save_anomaly_with_observation(
+        "bitcoin",
+        100,
+        105,
+        5.0,
+        2.0,
+        "coingecko",
+    )
+
+    with sqlite3.connect(temp_database) as connection:
+        anomaly = connection.execute("""
+            SELECT coin, previous_price_usd, new_price_usd,
+                   change_percent, threshold_percent, source
+            FROM anomalies
+        """).fetchone()
+
+        observation = connection.execute("""
+            SELECT coin, price_usd, change_percent, source
+            FROM price_observations
+        """).fetchone()
+
+    assert anomaly == ("bitcoin", 100, 105, 5.0, 2.0, "coingecko")
+    assert observation == ("bitcoin", 105, 5.0, "coingecko")
+
+def test_save_anomaly_with_observation_rolls_back_both_on_failure(temp_database):
+    import sqlite3
+
+    storage.initialize_database()
+
+    # Force the price observation insert to fail.
+    with sqlite3.connect(temp_database) as connection:
+        connection.execute("""
+            CREATE TRIGGER fail_price_observation
+            BEFORE INSERT ON price_observations
+            BEGIN
+                SELECT RAISE(ABORT, 'Forced insert failure');
+            END;
+        """)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        storage.save_anomaly_with_observation(
+            "bitcoin",
+            100,
+            105,
+            5.0,
+            2.0,
+            "coingecko",
+        )
+
+    with sqlite3.connect(temp_database) as connection:
+        anomaly_count = connection.execute(
+            "SELECT COUNT(*) FROM anomalies"
+        ).fetchone()[0]
+
+        observation_count = connection.execute(
+            "SELECT COUNT(*) FROM price_observations"
+        ).fetchone()[0]
+
+    assert anomaly_count == 0
+    assert observation_count == 0
